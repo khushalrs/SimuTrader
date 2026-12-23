@@ -120,12 +120,15 @@ def _extract_config(
     if end_date < start_date:
         raise ValueError("end_date must be >= start_date")
 
-    if has_amount and not initial_cash_by_currency:
-        total_amount = sum(max(inst["amount"], 0.0) for inst in parsed)
-        if total_amount > initial_cash:
-            raise ValueError(
-                f"total amount {total_amount:.2f} exceeds initial_cash {initial_cash:.2f}"
-            )
+    if has_amount:
+        # Amounts are in each instrument's own currency, so they can only be compared
+        # with initial_cash when there is a single cash balance.
+        if not initial_cash_by_currency:
+            total_amount = sum(max(inst["amount"], 0.0) for inst in parsed)
+            if total_amount > initial_cash:
+                raise ValueError(
+                    f"total amount {total_amount:.2f} exceeds initial_cash {initial_cash:.2f}"
+                )
     else:
         if has_weight:
             weight_sum = sum(abs(inst["weight"]) for inst in parsed)

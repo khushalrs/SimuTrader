@@ -246,3 +246,76 @@ def test_cash_buffer_is_configurable_and_applied(tmp_path, monkeypatch):
     assert run_with_buffer(None) == pytest.approx(0.01, abs=2e-3)
     assert run_with_buffer(0.05) == pytest.approx(0.05, abs=2e-3)
     assert run_with_buffer(0.0) == pytest.approx(0.0, abs=2e-3)
+
+
+def _buy_and_hold_run(start: date, end: date, instruments: list[dict], **config) -> BacktestRun:
+    return BacktestRun(
+        run_id=uuid4(),
+        status="QUEUED",
+        config_snapshot={
+            "strategy": "BUY_AND_HOLD",
+            "universe": {"instruments": instruments},
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "commission": {"model": "BPS", "bps": 0.0},
+            "slippage": {"model": "BPS", "bps": 0.0},
+            **config,
+        },
+        data_snapshot_id="mixed_snapshot",
+        seed=42,
+    )
+
+
+def test_buy_and_hold_keeps_configured_amounts_with_cash_per_currency(tmp_path, monkeypatch):
+    start, end = date(2024, 1, 2), date(2024, 1, 5)
+    path = tmp_path / "amounts.duckdb"
+    _seed_mixed_market(str(path), start, end)
+    monkeypatch.setenv("DUCKDB_PATH", str(path))
+    db = _FakeSession()
+    run = _buy_and_hold_run(
+        start,
+        end,
+        [
+            {"symbol": "AAPL", "asset_class": "US_EQUITY", "amount": 4_000.0},
+            {"symbol": "RELIANCE", "asset_class": "IN_EQUITY", "amount": 400_000.0},
+        ],
+        base_currency="USD",
+        initial_cash=10_000.0,
+        initial_cash_by_currency={"USD": 5_000.0, "INR": 500_000.0},
+    )
+
+    execute_run(db, run)
+
+    assert run.status == "SUCCEEDED"
+    notional = {fill.symbol: fill.notional_native for fill in db.fill_rows}
+    assert notional["AAPL"] == pytest.approx(4_000.0)
+    assert notional["RELIANCE"] == pytest.approx(400_000.0)
+
+
+def test_engine_uses_the_requested_market_when_a_ticker_exists_in_two(tmp_path, monkeypatch):
+    start, end = date(2024, 1, 2), date(2024, 1, 5)
+    path = tmp_path / "dual_listed.duckdb"
+    _seed_mixed_market(str(path), start, end)
+    con = duckdb.connect(str(path))
+    con.execute(
+        """
+        INSERT INTO prices
+        SELECT date, 'RELIANCE', 'US_EQUITY', 'USD', 20, 20, 20, 20, 1000, 'TEST', 'seed'
+        FROM prices WHERE symbol = 'AAPL'
+        """
+    )
+    con.close()
+    monkeypatch.setenv("DUCKDB_PATH", str(path))
+    db = _FakeSession()
+    run = _buy_and_hold_run(
+        start,
+        end,
+        [{"symbol": "RELIANCE", "asset_class": "IN_EQUITY"}],
+        base_currency="INR",
+        initial_cash=100_000.0,
+    )
+
+    execute_run(db, run)
+
+    assert run.status == "SUCCEEDED"
+    assert [fill.price_native for fill in db.fill_rows] == [pytest.approx(2000.0)]

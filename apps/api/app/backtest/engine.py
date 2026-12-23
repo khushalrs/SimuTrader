@@ -142,12 +142,27 @@ def _ensure_calendar_views(con) -> None:
         ) from exc
 
 
+def _instrument_filter(instruments: list[Dict[str, Any]], alias: str = "") -> tuple[str, list[str]]:
+    """SQL condition matching each instrument by symbol and asset class.
+
+    Some tickers exist in more than one market (e.g. INFY in the US and India), so the
+    symbol alone can pick up another market's prices.
+    """
+    condition = " OR ".join(
+        [f"({alias}symbol = ? AND {alias}asset_class = ?)"] * len(instruments)
+    )
+    params = [
+        value for inst in instruments for value in (inst["symbol"], inst["asset_class"])
+    ]
+    return condition, params
+
+
 def _fetch_calendar_with_prices(
-    con, symbols: list[str], start_date: date, end_date: date
+    con, instruments: list[Dict[str, Any]], start_date: date, end_date: date
 ) -> Iterable[tuple]:
-    if not symbols:
+    if not instruments:
         raise ValueError("At least one symbol is required")
-    placeholders = ",".join(["?"] * len(symbols))
+    condition, params = _instrument_filter(instruments, "p.")
     return con.execute(
         f"""
         SELECT
@@ -162,27 +177,27 @@ def _fetch_calendar_with_prices(
             ON g.date = d.date
         LEFT JOIN prices p
             ON p.date = d.date
-           AND p.symbol IN ({placeholders})
+           AND ({condition})
         WHERE d.date BETWEEN ? AND ?
         ORDER BY d.date, p.symbol
         """,
-        [*symbols, start_date, end_date],
+        [*params, start_date, end_date],
     ).fetchall()
 
 
-def _fetch_symbol_currencies(con, symbols: list[str]) -> Dict[str, str]:
-    placeholders = ",".join(["?"] * len(symbols))
+def _fetch_symbol_currencies(con, instruments: list[Dict[str, Any]]) -> Dict[str, str]:
+    condition, params = _instrument_filter(instruments)
     rows = con.execute(
         f"""
         SELECT symbol, min(currency) AS currency
         FROM prices
-        WHERE symbol IN ({placeholders})
+        WHERE {condition}
         GROUP BY symbol
         """,
-        symbols,
+        params,
     ).fetchall()
     mapping = {symbol: currency for symbol, currency in rows}
-    missing = [symbol for symbol in symbols if symbol not in mapping]
+    missing = [inst["symbol"] for inst in instruments if inst["symbol"] not in mapping]
     if missing:
         raise DataUnavailableError(f"Missing currency metadata for symbols: {missing}")
     return mapping
@@ -1159,9 +1174,9 @@ def run_engine(
     con = get_duckdb_conn()
     try:
         _ensure_calendar_views(con)
-        symbol_currencies = _fetch_symbol_currencies(con, symbols)
+        symbol_currencies = _fetch_symbol_currencies(con, instruments)
         usd_inr_by_date = _fetch_usd_inr_rates(con, start_date, end_date)
-        rows = _fetch_calendar_with_prices(con, symbols, start_date, end_date)
+        rows = _fetch_calendar_with_prices(con, instruments, start_date, end_date)
         benchmark_prices_native, benchmark_currency = _fetch_benchmark_prices(
             con, benchmark, start_date, end_date
         )
