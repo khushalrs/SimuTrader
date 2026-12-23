@@ -45,7 +45,6 @@ env/
 *.log
 
 # Alembic
-alembic.ini
 apps/api/alembic/versions/*.pyc
 
 # =========================
@@ -67,11 +66,13 @@ dist/
 # =========================
 *.pid
 docker-data/
+dump.rdb
 **/.docker/
 
 # =========================
 # Data (keep repo light)
 # =========================
+data
 data/
 data/raw/
 data/processed/

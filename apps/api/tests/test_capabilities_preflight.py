@@ -355,7 +355,11 @@ def test_backtest_preflight_route_is_rate_limited(tmp_path, monkeypatch):
     assert second.headers["Retry-After"] == "60"
 
 
-def test_mixed_us_india_momentum_preflight_succeeds():
+def test_mixed_us_india_momentum_preflight_succeeds(tmp_path, monkeypatch):
+    duckdb_path = tmp_path / "mixed_momentum.duckdb"
+    _seed_mixed_duckdb(str(duckdb_path), include_fx=True)
+    monkeypatch.setenv("DUCKDB_PATH", str(duckdb_path))
+
     config = _mixed_buy_and_hold_config()
     config["strategy"] = "MOMENTUM"
     config["strategy_params"] = {

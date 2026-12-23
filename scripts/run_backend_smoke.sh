@@ -19,13 +19,13 @@ WINDOW_DAYS="${SMOKE_WINDOW_DAYS:-10}"
 RUN_PREFIX="${SMOKE_RUN_PREFIX:-smoke-e2e}"
 
 echo "Starting backend services..."
-docker compose up -d postgres redis api
+docker compose --profile dev --profile local up -d postgres redis api
 
 echo "Recreating worker with concurrency=${WORKER_CONCURRENCY}..."
-WORKER_CONCURRENCY="${WORKER_CONCURRENCY}" docker compose up -d --force-recreate worker
+WORKER_CONCURRENCY="${WORKER_CONCURRENCY}" docker compose --profile dev up -d --force-recreate worker
 
 echo "Running deterministic backend smoke runner..."
-docker compose exec -T api sh -lc "python -m app.scripts.e2e_smoke_runner \
+docker compose --profile dev exec -T api sh -lc "python -m app.scripts.e2e_smoke_runner \
   --api-base-url '${API_BASE_URL}' \
   --execution-mode '${EXECUTION_MODE}' \
   --batch-size '${BATCH_SIZE}' \

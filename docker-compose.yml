@@ -1,6 +1,23 @@
-version: "3.9"
-
 services:
+  # Local databases. Leave the "local" profile off if you run your own Postgres and Redis.
+  postgres:
+    profiles: [local]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-simu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-simu_password_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-simutrader}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  redis:
+    profiles: [local]
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+
   api:
     profiles: [backend, dev]
     build:
@@ -38,3 +55,6 @@ services:
     volumes:
       - ./apps/web:/app
       - /app/node_modules
+
+volumes:
+  postgres-data:
