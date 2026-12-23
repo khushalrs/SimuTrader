@@ -1,334 +1,114 @@
 # SimuTrader
 
-SimuTrader is a local full-stack backtesting workspace with a FastAPI backend, a Next.js frontend, DuckDB market data access, and Postgres persistence for run results. The current repo already supports submitting runs, exploring market data, and viewing run dashboards from the web app.
+[![tests](https://github.com/khushalrs/SimuTrader/actions/workflows/tests.yml/badge.svg)](https://github.com/khushalrs/SimuTrader/actions/workflows/tests.yml)
 
-## Current Repo State
+Backtest a portfolio strategy across US and Indian stocks and see what it would have kept after
+commissions, slippage, taxes, borrowing costs and currency moves.
 
-What is implemented in this checkout:
+SimuTrader is a full-stack app: a Next.js front end, a FastAPI back end, a Celery worker that runs
+backtests in the background, DuckDB for price history and Postgres for results.
 
-- FastAPI backend with routes for `backtests`, `runs`, `assets`, and `market`
-- Next.js frontend with:
-  - landing page
-  - strategy builder
-  - preset playground
-  - market explore page
-  - run dashboard page
-- Postgres for run metadata and persisted outputs
-- DuckDB for querying processed OHLCV data
-- Redis + Celery worker for async backtest execution
-- Docker Compose setup for local development
-- Backend tests covering config validation, calendar logic, market routes, asset routes, run routes, and backtest integration
+![Run dashboard for a portfolio of US and Indian stocks](docs/images/run-dashboard.png)
 
-The git worktree is currently clean.
+## What it does
 
-## Tech Stack
+- **Five strategies:** buy and hold, fixed-weight rebalancing, dollar-cost averaging, momentum and
+  mean reversion.
+- **Two markets, two currencies:** US and Indian trading calendars, with cash held in dollars and
+  rupees and converted at daily rates.
+- **Realistic costs:** commissions, slippage, short-borrow fees, margin interest, and US and Indian
+  capital gains tax rules with first-in, first-out tax lots.
+- **Run dashboard:** returns, drawdowns, exposure, costs, trades, taxes, and a day-by-day replay.
+- **Research Lab:** sweep strategy settings, test on unseen periods, and resample returns to see
+  how much a result depends on luck.
+- **Repeatable runs:** each run stores its settings, random seed and data snapshot.
 
-- Frontend: Next.js 14, React 18, Tailwind CSS, Radix UI, Recharts, Framer Motion
-- Backend: FastAPI, SQLAlchemy, Alembic
-- Data: DuckDB + Parquet
-- Queueing: Celery + Redis
-- Database: Postgres 16
-- Local orchestration: Docker Compose
+A 20-run sweep of a momentum strategy, with its robustness checks:
 
-## Repo Layout
+![Research Lab showing robustness checks and a parameter heatmap](docs/images/research-lab.png)
 
-```text
-.
-├── apps/
-│   ├── api/          # FastAPI app, backtest engine, Alembic, tests
-│   └── web/          # Next.js app
-├── infra/
-│   └── postgres/     # init SQL
-├── scripts/
-│   ├── ingest/       # data ingestion helpers
-│   └── duckdb/       # DuckDB SQL helpers
-├── docker-compose.yml
-├── Makefile
-└── README.md
+The screenshots show historical backtests of a few hand-picked stocks. They demonstrate the tool and
+are not evidence that a strategy works.
+
+## How it works
+
+```mermaid
+flowchart LR
+    UI[Next.js app] --> API[FastAPI]
+    API -->|queue a run| R[(Redis)]
+    R --> W[Celery worker<br/>backtest engine]
+    D[(DuckDB<br/>prices and calendars)] --> W
+    D --> API
+    W -->|equity, fills, taxes, metrics| P[(Postgres)]
+    P --> API
 ```
 
-## Backend Features
+- Backtests run in a worker, so a long run doesn't block the API.
+- Before a run starts, a preflight check reports missing prices, missing currency data and
+  settings that conflict.
+- Guests get their own signed session, with limits on active runs and request rates.
 
-### Backtests
+## Run it locally
 
-- `POST /backtests`
-- `GET /backtests`
-- `GET /backtests/{run_id}`
-- `GET /backtests/{run_id}/taxes`
-- `GET /backtests/{run_id}/compare?run_ids=<id1,id2,...>`
-
-Backtests can run in:
-
-- `sync` mode for immediate execution in the API process
-- `async` mode via Celery worker
-
-The current strategy builder and preset playground both submit runs through this API.
-
-### Runs
-
-- `GET /runs/{run_id}`
-- `GET /runs/{run_id}/equity`
-- `GET /runs/{run_id}/metrics`
-- `GET /runs/{run_id}/positions`
-- `GET /runs/{run_id}/exposure`
-- `GET /runs/{run_id}/fills`
-- `GET /runs/{run_id}/costs_summary`
-
-Persisted run data includes:
-
-- daily equity
-- run metrics
-- orders
-- fills
-- positions
-- financing rows
-- tax events
-
-### Performance Metric Conventions
-
-- Return statistics use every observation in the combined global trading calendar, including
-  flat portfolio days when only another market is open.
-- Sortino downside deviation is `sqrt(sum(min(return, 0)^2) / observations)` and requires at
-  least two negative observations.
-- Historical 95% VaR uses linear interpolation on sorted daily returns; VaR and CVaR are
-  reported as positive loss magnitudes.
-- Turnover is two-way annualized turnover: absolute base-currency notional for buys and sells,
-  excluding FX sweep orders, divided by average equity and trading years (`observations / 252`).
-- Benchmark-relative metrics are calculated only when an explicit benchmark is present in the
-  run config. Foreign benchmark prices are converted to the run's base currency.
-
-Known limitation: using the combined global calendar adds zero-return observations on
-single-market holidays in mixed US/India runs. This can reduce measured volatility and bias
-Sharpe upward. Version 1 intentionally uses those dates consistently across Sharpe, Sortino,
-VaR, win-rate, and benchmark alignment rather than applying metric-specific filtering.
-
-### Structured Error Contract
-
-Backtest public responses expose only structured error fields:
-
-- `error_code`
-- `error_message_public`
-- `error_retryable`
-- `error_id`
-
-Internal stack traces are not returned in API responses.
-
-### Compare & Tax Contracts
-
-`GET /backtests/{run_id}/taxes` returns:
-
-- `event_count`
-- `total_realized_pnl_base`
-- `total_tax_due_base`
-- `by_bucket_tax_due_base`
-- `events[]` with per-event realized P&L and tax details
-
-`GET /backtests/{run_id}/compare` returns:
-
-- `metric_rows[]` aligned by `run_id`
-- `equity_series[]` as normalized time series (`value` starts at `1.0` per run)
-
-### Explainability Metadata
-
-Run metric metadata includes reproducibility/explainability keys such as:
-
-- `run_id`
-- `seed`
-- `data_snapshot_id`
-- `config_version`
-- `universe_summary` (instrument count, symbols, asset classes)
-
-### Assets
-
-- `GET /assets`
-- `GET /assets/{symbol}`
-
-Supports search plus filters such as asset class, currency, exchange, and active status. Asset detail also includes DuckDB-derived coverage metadata when available.
-
-### Market Data
-
-- `GET /market/bars`
-- `GET /market/coverage`
-- `GET /market/snapshot`
-
-Current market route capabilities include:
-
-- multi-symbol queries
-- field selection
-- trading-calendar alignment
-- missing-bar policies: `RAW`, `FORWARD_FILL`, `DROP`
-- daily and weekly intervals
-- in-memory and optional Redis-backed response caching
-
-## Frontend Pages
-
-Implemented app routes:
-
-- `/` : landing page
-- `/build_page` : multi-step strategy builder
-- `/playground` : run presets without manual configuration
-- `/explore` : market snapshot, asset search, and multi-symbol lab
-- `/runs/[runId]` : run dashboard
-
-The run dashboard consumes run summary, metrics, equity, positions, fills, and cost data from the API.
-
-## Local Development
-
-### 1. Create env files
-
-Root:
+Needs Docker.
 
 ```bash
 cp .env.example .env
-```
-
-API:
-
-```bash
 cp apps/api/.env.example apps/api/.env
-```
-
-Web:
-
-```bash
 cp apps/web/.env.local.example apps/web/.env.local
+
+make up-local     # app, API, worker, Postgres and Redis
+make migrate      # first time only, in a second terminal
 ```
 
-### 2. Start the stack
+The app is at http://localhost:3000 and the API docs are at http://localhost:8000/docs.
+
+If you already run Postgres and Redis, set their addresses in `apps/api/.env` and use
+`docker compose --profile dev up --build` instead.
+
+### Market data
+
+Price data is not included, and backtests need it. The app expects a DuckDB file at
+`data/processed/simutrader.duckdb`. To build it from your own files:
+
+1. Put daily price files under `data/raw/`.
+2. Run `scripts/ingest/ingest_preprocess.py`. The top of the file lists the formats and options.
+3. Run `scripts/create_calendar_views.py` to add the trading calendars.
+4. Run `scripts/seed_postgres_metadata.py` to load the asset list into Postgres.
+5. Run `scripts/validate_data.py` to check the result.
+
+## Tests
 
 ```bash
-make up
+cd apps/api
+pip install -r requirements.txt pytest
+python -m pytest -q
 ```
 
-This starts:
+The 153 tests cover the engine, taxes, currencies, calendars, API routes and research jobs. Three of
+them need Postgres and are skipped without it. GitHub Actions runs all of them on every push, plus a
+type check and production build of the front end.
 
-- `postgres`
-- `redis`
-- `api`
-- `worker`
-- `web`
+## Known limitations
 
-Default local endpoints:
+- Runs that mix US and Indian stocks use a combined calendar, so a holiday in one market counts as a
+  zero-return day. This can lower volatility and raise the Sharpe ratio slightly.
+- The trades table shows rupee amounts with the portfolio's currency symbol.
+- A stock can appear only once per portfolio, even if it trades in both markets.
+- Per-trade explanations and a side-by-side view of out-of-sample results exist in the API but not
+  yet in the app.
 
-- web: `http://localhost:3000`
-- api: `http://localhost:8000`
-- health: `http://localhost:8000/health`
+## Repository
 
-Useful commands:
+| Path | Contents |
+| --- | --- |
+| `apps/api/app/backtest/` | Backtest engine and strategies |
+| `apps/api/app/services/` | Research jobs, preflight checks, caching, reports |
+| `apps/api/tests/` | Back-end tests |
+| `apps/web/` | Next.js front end |
+| `scripts/` | Data ingestion and validation |
+| `docs/` | [API reference](docs/api.md), [strategy file format](docs/strategy_runfile_format.md), [debugging guide](docs/strategy_debug_reference.md) |
 
-```bash
-make down
-make logs
-make api
-make web
-```
+## License
 
-## Environment Notes
-
-Important root-level settings from `.env.example`:
-
-- `WEB_PORT`, `API_PORT`, `POSTGRES_PORT`, `REDIS_PORT`
-- `DATA_DIR`, `PARQUET_DIR`, `DUCKDB_PATH`
-- `DATA_SNAPSHOT_ID`
-- `BACKTEST_EXEC_MODE`
-
-Important API settings from `apps/api/.env.example`:
-
-- `DATABASE_URL`
-- `REDIS_URL`
-- `CELERY_BROKER_URL`
-- `CELERY_RESULT_BACKEND`
-- `CORS_ORIGINS`
-- `BASE_CURRENCY`
-
-Frontend settings from `apps/web/.env.local.example`:
-
-- `NEXT_PUBLIC_API_BASE_URL`
-- `API_BASE_URL`
-
-## Data Preparation
-
-The app expects processed market data under `./data` and a DuckDB database at the configured `DUCKDB_PATH`.
-
-Helper scripts present in this repo:
-
-- `scripts/ingest/ingest_preprocess.py`
-- `scripts/ingest/ingest_fx.py`
-- `scripts/create_calendar_views.py`
-- `scripts/seed_postgres_metadata.py`
-- `scripts/validate_data.py`
-- `scripts/get_yahoo_data.py`
-
-Typical preparation flow:
-
-1. place or ingest raw data into the expected local data directory
-2. run preprocessing to generate processed data
-3. build calendar views in DuckDB
-4. seed Postgres asset metadata
-
-## Testing
-
-Backend tests are located in `apps/api/tests` and currently cover:
-
-- config validation
-- trading calendar behavior
-- market route behavior
-- asset route behavior
-- run route behavior
-- backtest persistence and integration flows
-
-## Deterministic E2E Smoke Runner
-
-For backend runtime verification of strategy + policy behavior, use:
-
-```bash
-make smoke-backend
-```
-
-This runs `scripts/run_backend_smoke.sh`, which:
-
-1. starts `postgres`, `redis`, and `api`
-2. recreates `worker` with configurable concurrency
-3. runs `python -m app.scripts.e2e_smoke_runner` inside the API container
-
-Smoke scenarios include:
-
-- valid single-currency strategy runs (BUY_AND_HOLD, FIXED_WEIGHT_REBALANCE, DCA, MOMENTUM, MEAN_REVERSION)
-- valid mixed-currency run (BUY_AND_HOLD with explicit amounts + `initial_cash_by_currency`)
-- valid mixed-currency DCA run with audited FX funding sweeps
-
-The runner asserts:
-
-- terminal run states with long polling
-- expected status/error-code per scenario
-- tax endpoint shape (`/backtests/{run_id}/taxes`)
-- non-empty equity for succeeded runs
-- compare contract shape and normalized series (`/backtests/{run_id}/compare`)
-- run history visibility (`/backtests`)
-
-Useful overrides:
-
-```bash
-WORKER_CONCURRENCY=3 \
-SMOKE_EXECUTION_MODE=batch \
-SMOKE_BATCH_SIZE=3 \
-SMOKE_POLL_TIMEOUT_SECONDS=1200 \
-SMOKE_WINDOW_DAYS=10 \
-./scripts/run_backend_smoke.sh
-```
-
-Notes:
-
-- Default execution mode is `sequential` for deterministic queue behavior.
-- To speed up smoke in CI/local, increase `WORKER_CONCURRENCY` and use `batch` mode.
-
-## Strategy Docs
-
-- Runfile contract: [`docs/strategy_runfile_format.md`](docs/strategy_runfile_format.md)
-- Debug/testing reference: [`docs/strategy_debug_reference.md`](docs/strategy_debug_reference.md)
-
-## Notes on Current Behavior
-
-- The README previously described the project as mostly roadmap-stage; the codebase is now beyond that and already includes a functioning UI and richer run persistence.
-- `docker-data/` exists in this repo and is being used for local Postgres storage in Compose.
-- `apps/web/.next` and `apps/web/node_modules` are present locally, which indicates the frontend has already been built/run in this checkout.
+[MIT](LICENSE)
