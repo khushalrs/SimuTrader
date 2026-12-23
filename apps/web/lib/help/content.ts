@@ -71,12 +71,12 @@ export const PAGES: Record<string, PageHelpContent> = {
     research: {
         slug: "research",
         title: "Research Lab & Optimization Studio",
-        oneLiner: "Execute hyperparameter grid sweeps, in-sample/out-of-sample splits, and Monte Carlo resampling.",
+        oneLiner: "Run parameter sweeps and out-of-sample tests, and see how stable the results are.",
         howItWorksSteps: [
             "Scaffold parameter grid sweeps across strategy variables.",
             "Monitor live progress and child worker dispatch.",
             "Analyze 2D parameter heatmaps to distinguish true plateaus from overfit spikes.",
-            "Evaluate In-Sample vs Out-of-Sample degradation and Monte Carlo tail safety."
+            "Check parameter stability and the Monte Carlo tail in the robustness table."
         ],
         version: 1
     },
@@ -105,11 +105,11 @@ export const PAGES: Record<string, PageHelpContent> = {
     run_detail: {
         slug: "run_detail",
         title: "Run Dashboard & Inspector",
-        oneLiner: "Deep dive into performance curves, trade fills, cost waterfalls, and decision traces.",
+        oneLiner: "Deep dive into performance curves, trade fills, and cost waterfalls.",
         howItWorksSteps: [
             "Analyze Performance, Risk, Exposure, Costs, Monthly Heatmaps, and Rolling Metrics.",
-            "Inspect trade executions in Fills, Portfolio Replay Scrubber, or Pipeline Timeline.",
-            "Click any fill to open the 'Why This Trade?' Inspector for signal ranks and tax lot accounting."
+            "Inspect trade executions in Fills or the Portfolio Replay Scrubber.",
+            "Click any fill to see its details in the Inspector."
         ],
         version: 1
     },

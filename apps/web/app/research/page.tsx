@@ -15,8 +15,6 @@ import { JobMonitorCard } from "@/components/research/JobMonitorCard"
 import { SweepResultsTable } from "@/components/research/SweepResultsTable"
 import { SweepScatterPlot } from "@/components/research/SweepScatterPlot"
 import { ParameterHeatmap } from "@/components/research/ParameterHeatmap"
-import { ISOOSComparison } from "@/components/research/ISOOSComparison"
-import { MonteCarloView } from "@/components/research/MonteCarloView"
 import { RobustnessSummaryCard } from "@/components/research/RobustnessSummaryCard"
 import { PageIntro } from "@/components/help/PageIntro"
 import { FlaskConical, Plus, Activity, ArrowRight, RefreshCw, Grid, GitCompare, Dices, ShieldCheck } from "lucide-react"
@@ -63,7 +61,7 @@ export default function ResearchPage() {
                         <h1 className="text-2xl font-bold tracking-tight">Research Lab & Optimization Studio</h1>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                        Execute hyperparameter grid sweeps, in-sample/out-of-sample validation, Monte Carlo resampling, and robustness scoring.
+                        Test how a strategy holds up across parameter values, unseen periods and resampled returns.
                     </p>
                 </div>
 
@@ -209,41 +207,27 @@ export default function ResearchPage() {
                             {/* Live Status Monitor Card */}
                             <JobMonitorCard jobId={currentJobId} />
 
-                            {/* Sub-tab Navigation for RF1 - RF5 */}
+                            {/* ISOOSComparison and MonteCarloView are not shown: they still need real job data. */}
                             <Tabs value={explorerSubTab} onValueChange={setExplorerSubTab} className="w-full">
                                 <TabsList className="bg-muted/40 p-1 border border-border/50">
                                     <TabsTrigger value="robustness" className="gap-1.5 text-xs">
-                                        <ShieldCheck className="w-3.5 h-3.5" /> Robustness Scorecard (RF5)
+                                        <ShieldCheck className="w-3.5 h-3.5" /> Robustness
                                     </TabsTrigger>
                                     <TabsTrigger value="heatmap" className="gap-1.5 text-xs">
-                                        <Grid className="w-3.5 h-3.5" /> Heatmap & Stability (RF2)
-                                    </TabsTrigger>
-                                    <TabsTrigger value="isoos" className="gap-1.5 text-xs">
-                                        <GitCompare className="w-3.5 h-3.5" /> IS / OOS Comparison (RF3)
-                                    </TabsTrigger>
-                                    <TabsTrigger value="montecarlo" className="gap-1.5 text-xs">
-                                        <Dices className="w-3.5 h-3.5" /> Monte Carlo (RF4)
+                                        <Grid className="w-3.5 h-3.5" /> Heatmap & Stability
                                     </TabsTrigger>
                                     <TabsTrigger value="table" className="gap-1.5 text-xs">
-                                        <Activity className="w-3.5 h-3.5" /> Results Table (RF1)
+                                        <Activity className="w-3.5 h-3.5" /> Results Table
                                     </TabsTrigger>
                                 </TabsList>
 
                                 <TabsContent value="robustness" className="mt-4 space-y-6">
-                                    <RobustnessSummaryCard />
+                                    <RobustnessSummaryCard jobId={currentJobId} />
                                     <ParameterHeatmap jobId={currentJobId} onSelectRun={(rid) => router.push(`/runs/${rid}`)} />
                                 </TabsContent>
 
                                 <TabsContent value="heatmap" className="mt-4 space-y-6">
                                     <ParameterHeatmap jobId={currentJobId} onSelectRun={(rid) => router.push(`/runs/${rid}`)} />
-                                </TabsContent>
-
-                                <TabsContent value="isoos" className="mt-4 space-y-6">
-                                    <ISOOSComparison />
-                                </TabsContent>
-
-                                <TabsContent value="montecarlo" className="mt-4 space-y-6">
-                                    <MonteCarloView />
                                 </TabsContent>
 
                                 <TabsContent value="table" className="mt-4 space-y-6">

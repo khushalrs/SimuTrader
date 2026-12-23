@@ -36,13 +36,13 @@ const TOUR_STEPS = [
     },
     {
         step: 3,
-        title: "Run Inspector & Decision Chain",
-        description: "Deep dive into backtest runs with performance curves, monthly heatmaps, and trade trace inspectors.",
+        title: "Run Inspector",
+        description: "Deep dive into backtest runs with performance curves, monthly heatmaps, and trade details.",
         route: "/runs",
         target: '[data-tour="run-history"]',
         icon: Activity,
         highlights: [
-            "Click any fill row to open 'Why This Trade?'",
+            "Click any fill row to see its details",
             "Inspect tax lot consumption & capital gain realization",
             "Animate portfolio state day-by-day in Replay Scrubber"
         ]
@@ -50,14 +50,14 @@ const TOUR_STEPS = [
     {
         step: 4,
         title: "Research Lab & Robustness Studio",
-        description: "Execute 2D parameter grid sweeps, in-sample vs out-of-sample split tests, and Monte Carlo resampling.",
+        description: "Run parameter sweeps and out-of-sample tests, and see how stable the results are.",
         route: "/research",
         target: '[data-tour="research-lab"]',
         icon: FlaskConical,
         highlights: [
             "2D parameter heatmaps for plateau identification",
-            "Monte Carlo 500-run bootstrap fan charts",
-            "Composite 0-100 robustness score"
+            "Monte Carlo resampling of the best run",
+            "Stability and tail-risk checks for each job"
         ]
     }
 ]

@@ -6,8 +6,6 @@ import { formatCurrency } from "@/lib/utils"
 import { useEffect, useState } from "react"
 import useSWR from "swr"
 import { RunPositionOut, getRunTopHoldings, RunFillOut } from "@/lib/api"
-import { WhyThisTradePanel } from "./WhyThisTradePanel"
-import { Layers, HelpCircle } from "lucide-react"
 
 export function useDebounce<T>(value: T, delay: number): T {
     const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -41,7 +39,6 @@ export function InspectorPanel({
     selectedFill,
     onClearSelectedFill
 }: InspectorPanelProps) {
-    const [viewMode, setViewMode] = useState<"holdings" | "trade">("holdings")
     const debouncedDate = useDebounce(date, 200);
 
     const { data: topHoldings, isLoading } = useSWR(
@@ -51,43 +48,31 @@ export function InspectorPanel({
     );
     const holdings = topHoldings || [];
 
-    // Switch to trade view automatically if selectedFill arrives
-    useEffect(() => {
-        if (selectedFill) {
-            setViewMode("trade")
-        }
-    }, [selectedFill])
-
     return (
         <Card className="col-span-1 h-full border-l-4 border-l-primary/20 flex flex-col justify-between">
             <div>
                 <CardHeader className="pb-3 flex flex-row items-center justify-between space-y-0">
                     <CardTitle className="text-sm uppercase tracking-wide text-muted-foreground">Inspector</CardTitle>
-                    <div className="flex items-center gap-1">
-                        <Button
-                            variant={viewMode === "holdings" ? "secondary" : "ghost"}
-                            size="sm"
-                            className="h-6 px-2 text-[10px] gap-1"
-                            onClick={() => setViewMode("holdings")}
-                        >
-                            <Layers className="w-3 h-3" /> Holdings
-                        </Button>
-                        <Button
-                            variant={viewMode === "trade" ? "secondary" : "ghost"}
-                            size="sm"
-                            className="h-6 px-2 text-[10px] gap-1"
-                            onClick={() => setViewMode("trade")}
-                        >
-                            <HelpCircle className="w-3 h-3" /> Why Trade?
-                        </Button>
-                    </div>
                 </CardHeader>
 
                 <CardContent className="pt-2">
-                    {viewMode === "trade" || selectedFill ? (
+                    {selectedFill ? (
                         <div className="space-y-3">
-                            <WhyThisTradePanel fill={selectedFill} baseCurrency={baseCurrency} />
-                            {selectedFill && onClearSelectedFill && (
+                            <dl className="space-y-2 text-sm">
+                                {[
+                                    ["Trade", `${selectedFill.side} ${selectedFill.symbol}`],
+                                    ["Date", String(selectedFill.date).substring(0, 10)],
+                                    ["Quantity", Number(selectedFill.qty).toLocaleString("en-US", { maximumFractionDigits: 4 })],
+                                    ["Price", Number(selectedFill.price).toFixed(2)],
+                                    ["Commission", Number(selectedFill.commission ?? 0).toFixed(2)],
+                                ].map(([label, value]) => (
+                                    <div key={label} className="flex justify-between">
+                                        <dt className="text-muted-foreground">{label}</dt>
+                                        <dd className="font-mono">{value}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                            {onClearSelectedFill && (
                                 <Button
                                     variant="ghost"
                                     size="sm"

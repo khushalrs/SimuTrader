@@ -48,7 +48,7 @@ export function FillsTab({ runId, status, baseCurrency = "USD", onSelectFill, se
             <CardHeader>
                 <CardTitle>Trade Fills</CardTitle>
                 <CardDescription>
-                    History of all execution events for this simulation. Click any row to inspect decision trace.
+                    History of all execution events for this simulation. Click any row to see its details.
                 </CardDescription>
             </CardHeader>
             <CardContent>

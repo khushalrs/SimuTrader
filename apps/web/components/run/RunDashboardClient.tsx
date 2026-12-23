@@ -22,7 +22,6 @@ import { RunRetryButton } from "@/components/run/RunRetryButton"
 import { MonthlyReturnsTab } from "@/components/run/MonthlyReturnsTab"
 import { RollingMetricsTab } from "@/components/run/RollingMetricsTab"
 import { PortfolioReplayTab } from "@/components/run/PortfolioReplayTab"
-import { SignalPipelineTimeline } from "@/components/run/SignalPipelineTimeline"
 import { PageIntro } from "@/components/help/PageIntro"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AlertCircle, Loader2, Lightbulb, ArrowRight } from "lucide-react"
@@ -213,7 +212,6 @@ export function RunDashboardClient({ runId }: { runId: string }) {
                             <TabsList className="flex flex-wrap h-auto gap-1">
                                 <TabsTrigger value="performance">Performance</TabsTrigger>
                                 <TabsTrigger value="replay" disabled={isPending || isFailed}>Replay Scrubber</TabsTrigger>
-                                <TabsTrigger value="timeline" disabled={isPending || isFailed}>Pipeline Timeline</TabsTrigger>
                                 <TabsTrigger value="monthly" disabled={isPending || isFailed}>Monthly Heatmap</TabsTrigger>
                                 <TabsTrigger value="rolling" disabled={isPending || isFailed}>Rolling Metrics</TabsTrigger>
                                 <TabsTrigger value="explain" disabled={isPending || isFailed}>Explain</TabsTrigger>
@@ -246,12 +244,6 @@ export function RunDashboardClient({ runId }: { runId: string }) {
                                 equity={runData.equity}
                                 baseCurrency={runData.baseCurrency || "USD"}
                                 status={status}
-                            />
-                        </TabsContent>
-                        <TabsContent value="timeline" className="mt-0 min-h-[450px]">
-                            <SignalPipelineTimeline
-                                runId={runData.id as string}
-                                baseCurrency={runData.baseCurrency || "USD"}
                             />
                         </TabsContent>
                         <TabsContent value="monthly" className="mt-0 min-h-[450px]">

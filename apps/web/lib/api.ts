@@ -1554,6 +1554,25 @@ export async function listResearchJobs(statusFilter?: string): Promise<ResearchJ
     return await res.json();
 }
 
+export interface ResearchRobustness {
+    optimize_metric: string
+    sensitivity: { plateau_score?: number | null; best_value?: number | null; range?: number | null } | null
+    is_oos_degradation: Record<string, unknown> | null
+    walk_forward_efficiency: number | null
+    monte_carlo_tail: {
+        n?: number
+        probability_positive?: number | null
+        drawdown_at_risk_95?: number | null
+        terminal_return_p05?: number | null
+    } | null
+}
+
+export async function getResearchJobRobustness(jobId: string): Promise<ResearchRobustness | null> {
+    const res = await runApiFetch(`${API_BASE_URL}/research/jobs/${jobId}/robustness`, { cache: "no-store" });
+    if (!res.ok) return null;
+    return await res.json();
+}
+
 export async function getResearchJobResults(jobId: string): Promise<ResearchSweepResultOut[]> {
     const res = await runApiFetch(`${API_BASE_URL}/research/jobs/${jobId}/results`, { cache: "no-store" });
     if (!res.ok) return [];
