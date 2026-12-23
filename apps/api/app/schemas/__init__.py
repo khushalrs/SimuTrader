@@ -8,10 +8,10 @@ from app.schemas.backtests import (
     BacktestPreflightRiskFlagOut,
     BacktestStatusOut,
     PlaygroundPresetOut,
+    RunCloneRequest,
     RunCompareMetricRowOut,
     RunCompareOut,
     RunCompareSeriesOut,
-    RunCloneRequest,
     RunCostsSummaryOut,
     RunDailyEquityOut,
     RunExplainOut,
@@ -23,6 +23,8 @@ from app.schemas.backtests import (
     RunExposurePointOut,
     RunFillOut,
     RunMetricOut,
+    RunMonteCarloOut,
+    RunMonteCarloRequest,
     RunPositionOut,
     RunScenarioRequest,
     RunTaxesOut,
@@ -30,9 +32,12 @@ from app.schemas.backtests import (
 )
 from app.schemas.market import MarketBarOut, MarketCoverageOut, MarketSnapshotOut
 from app.schemas.research import (
+    ResearchEquityPointOut,
     ResearchJobCreate,
     ResearchJobOut,
+    ResearchRobustnessOut,
     ResearchSweepResultOut,
+    ResearchWalkForwardEquityOut,
 )
 from app.schemas.strategies import StrategyCreate, StrategyOut
 
@@ -51,9 +56,12 @@ __all__ = [
     "MarketBarOut",
     "MarketCoverageOut",
     "MarketSnapshotOut",
+    "ResearchEquityPointOut",
     "ResearchJobCreate",
     "ResearchJobOut",
+    "ResearchRobustnessOut",
     "ResearchSweepResultOut",
+    "ResearchWalkForwardEquityOut",
     "RunCompareMetricRowOut",
     "RunCompareOut",
     "RunCompareSeriesOut",
@@ -69,6 +77,8 @@ __all__ = [
     "RunExposurePointOut",
     "RunFillOut",
     "RunMetricOut",
+    "RunMonteCarloOut",
+    "RunMonteCarloRequest",
     "RunPositionOut",
     "RunScenarioRequest",
     "RunTaxesOut",

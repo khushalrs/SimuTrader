@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any, Literal
+from datetime import date, datetime
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, RootModel, model_validator
 
 
 class ResearchRangeSpec(BaseModel):
@@ -37,14 +37,101 @@ class ResearchGridDimensionIn(BaseModel):
     values: list[Any] | ResearchRangeSpec
 
 
+ResearchOptimizeMetric = Literal[
+    "sharpe",
+    "cagr",
+    "sortino",
+    "max_drawdown",
+    "volatility",
+    "net_return",
+    "alpha",
+    "tracking_error",
+    "information_ratio",
+]
+
+
 class ResearchSweepSpecIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    grid: list[ResearchGridDimensionIn] = Field(min_length=1, max_length=20)
+    optimize_metric: ResearchOptimizeMetric = "sharpe"
+
+
+class ResearchIsOosSpecIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    split_pct: float = Field(default=0.7, gt=0.0, lt=1.0)
+    grid: list[ResearchGridDimensionIn] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=20,
+    )
+    optimize_metric: ResearchOptimizeMetric = "sharpe"
+
+
+class ResearchWalkForwardSpecIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    train_len: int = Field(gt=0)
+    test_len: int = Field(gt=0)
+    step: int | None = Field(default=None, gt=0)
+    mode: Literal["anchored", "rolling"] = "rolling"
+    optimize_metric: ResearchOptimizeMetric = "sharpe"
     grid: list[ResearchGridDimensionIn] = Field(min_length=1, max_length=20)
 
+    @model_validator(mode="after")
+    def validate_step(self):
+        if self.step is None:
+            self.step = self.test_len
+        if self.step != self.test_len:
+            raise ValueError(
+                "walk-forward step must equal test_len so OOS segments do not overlap or gap"
+            )
+        return self
 
-class ResearchJobCreate(BaseModel):
+
+class ResearchSweepJobCreate(BaseModel):
     type: Literal["SWEEP"]
     base_run_id: UUID
     spec: ResearchSweepSpecIn
+
+
+class ResearchIsOosJobCreate(BaseModel):
+    type: Literal["IS_OOS"]
+    base_run_id: UUID
+    spec: ResearchIsOosSpecIn
+
+
+class ResearchWalkForwardJobCreate(BaseModel):
+    type: Literal["WALK_FORWARD"]
+    base_run_id: UUID
+    spec: ResearchWalkForwardSpecIn
+
+
+ResearchJobCreateVariant = Annotated[
+    ResearchSweepJobCreate
+    | ResearchIsOosJobCreate
+    | ResearchWalkForwardJobCreate,
+    Field(discriminator="type"),
+]
+
+
+class ResearchJobCreate(RootModel[ResearchJobCreateVariant]):
+    """Create payload selected by the top-level research job type."""
+
+    @property
+    def type(self) -> Literal["SWEEP", "IS_OOS", "WALK_FORWARD"]:
+        return self.root.type
+
+    @property
+    def base_run_id(self) -> UUID:
+        return self.root.base_run_id
+
+    @property
+    def spec(
+        self,
+    ) -> ResearchSweepSpecIn | ResearchIsOosSpecIn | ResearchWalkForwardSpecIn:
+        return self.root.spec
 
 
 class ResearchJobFailureOut(BaseModel):
@@ -100,5 +187,39 @@ class ResearchSweepResultOut(BaseModel):
     params: dict[str, Any]
     run_id: UUID | None = None
     status: str
+    role: str = "SWEEP"
+    segment_index: int | None = None
+    is_selected: bool = False
+    start_date: date | None = None
+    evaluation_start_date: date | None = None
+    end_date: date | None = None
     metrics: ResearchResultMetricOut | None = None
+    degradation: dict[str, float | None] | None = None
 
+
+class ResearchEquityPointOut(BaseModel):
+    date: date
+    equity_base: float
+    return_: float = Field(alias="return")
+
+
+class ResearchWalkForwardEquityOut(BaseModel):
+    job_id: UUID
+    stitching_method: Literal["segment_return_rebase"]
+    points: list[ResearchEquityPointOut]
+    metrics: ResearchResultMetricOut | None = None
+    is_return: float | None = None
+    oos_return: float | None = None
+    walk_forward_efficiency: float | None = None
+
+
+class ResearchRobustnessOut(BaseModel):
+    job_id: UUID
+    summary_version: int
+    optimize_metric: str
+    sensitivity: dict[str, Any] | None = None
+    is_oos_degradation: dict[str, Any] | None = None
+    walk_forward_efficiency: float | None = None
+    monte_carlo_tail: dict[str, Any] | None = None
+    deflated_sharpe: dict[str, Any]
+    computed_at: datetime

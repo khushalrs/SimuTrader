@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -189,6 +189,53 @@ class RunFillOut(BaseModel):
     slippage: float
 
 
+class RunSignalSnapshotOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    date: date
+    symbol: str
+    signal_name: str
+    value: float
+    rank: Optional[int] = None
+    selected: bool
+    meta: Dict[str, Any] = Field(default_factory=dict)
+
+
+class RunOrderDecisionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    decision_id: UUID
+    order_id: Optional[UUID] = None
+    date: date
+    symbol: str
+    requested_target_weight: Optional[float] = None
+    target_weight: Optional[float] = None
+    target_qty: Optional[float] = None
+    current_qty: float
+    delta_qty: Optional[float] = None
+    intended_side: Optional[str] = None
+    intended_qty: Optional[float] = None
+    executable_qty: Optional[float] = None
+    outcome: str
+    reason: Optional[str] = None
+    meta: Dict[str, Any] = Field(default_factory=dict)
+
+
+class RunConstraintEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    constraint_id: UUID
+    decision_id: UUID
+    date: date
+    symbol: str
+    constraint_name: str
+    bound_value: Optional[float] = None
+    pre_clamp_value: float
+    applied_value: float
+    reason: str
+    meta: Dict[str, Any] = Field(default_factory=dict)
+
+
 class RunCostsSummaryOut(BaseModel):
     commissions_native: Dict[str, float] = Field(default_factory=dict)
     slippage_native: Dict[str, float] = Field(default_factory=dict)
@@ -259,6 +306,67 @@ class RunTaxEventOut(BaseModel):
     tax_rate: float
     tax_due_base: float
     meta: Dict[str, Any] = Field(default_factory=dict)
+
+
+class RunTaxLotConsumptionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    consumption_id: UUID
+    tax_event_id: UUID
+    date: date
+    symbol: str
+    lot_opened_on: date
+    lot_unit_cost_native: float
+    qty_consumed: float
+    holding_days: int
+    bucket: str
+    realized_pnl_base: float
+
+
+class RunTraceOrderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: UUID
+    date: date
+    symbol: str
+    side: str
+    qty: float
+    order_type: str
+    limit_price: Optional[float] = None
+    status: str
+    meta: Dict[str, Any] = Field(default_factory=dict)
+
+
+class RunTraceFillOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    fill_id: UUID
+    order_id: Optional[UUID] = None
+    date: date
+    symbol: str
+    qty: float
+    price_native: float
+    commission_native: float
+    slippage_native: float
+    notional_native: float
+    meta: Dict[str, Any] = Field(default_factory=dict)
+
+
+class RunTraceTaxEventOut(RunTaxEventOut):
+    tax_event_id: UUID
+    lots: list[RunTaxLotConsumptionOut] = Field(default_factory=list)
+
+
+class RunTradeTraceOut(BaseModel):
+    run_id: UUID
+    date: date
+    symbol: str
+    signals: list[RunSignalSnapshotOut] = Field(default_factory=list)
+    decisions: list[RunOrderDecisionOut] = Field(default_factory=list)
+    constraints: list[RunConstraintEventOut] = Field(default_factory=list)
+    orders: list[RunTraceOrderOut] = Field(default_factory=list)
+    fills: list[RunTraceFillOut] = Field(default_factory=list)
+    tax_events: list[RunTraceTaxEventOut] = Field(default_factory=list)
 
 
 class RunTaxesOut(BaseModel):
@@ -357,6 +465,46 @@ class RunRollingMetaOut(BaseModel):
 class RunRollingOut(BaseModel):
     data: list[RunRollingPointOut] = Field(default_factory=list)
     meta: RunRollingMetaOut
+
+
+class RunMonteCarloRequest(BaseModel):
+    method: Literal["bootstrap", "block_bootstrap", "trade_shuffle"] = "bootstrap"
+    n: int = Field(default=5000, ge=100, le=50_000)
+    block_len: int = Field(default=5, ge=2, le=252)
+
+
+class RunMonteCarloDistributionOut(BaseModel):
+    p05: Optional[float] = None
+    p25: Optional[float] = None
+    p50: Optional[float] = None
+    p75: Optional[float] = None
+    p95: Optional[float] = None
+    mean: Optional[float] = None
+    std: Optional[float] = None
+    ci95: list[float] = Field(default_factory=list)
+
+
+class RunMonteCarloPathOut(BaseModel):
+    path_id: int
+    values: list[float]
+
+
+class RunMonteCarloOut(BaseModel):
+    run_id: UUID
+    method: str
+    source: str
+    frequency: str
+    n: int
+    horizon: int
+    block_len: Optional[int] = None
+    seed: int
+    terminal_return: RunMonteCarloDistributionOut
+    max_drawdown: RunMonteCarloDistributionOut
+    sharpe: RunMonteCarloDistributionOut
+    probability_positive: float
+    drawdown_at_risk_95: Optional[float] = None
+    paths: list[RunMonteCarloPathOut] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
 
 
 class RunReturnAttributionRowOut(BaseModel):
